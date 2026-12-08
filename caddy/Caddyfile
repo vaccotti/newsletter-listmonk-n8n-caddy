@@ -1,0 +1,97 @@
+# Proxy inverso. Solo este contenedor publica 80 y 443.
+# Caddy pide el certificado solo. El correo de la cuenta ACME es ACME_EMAIL.
+# Los dominios salen de LISTMONK_DOMAIN y N8N_DOMAIN.
+{
+	email {$ACME_EMAIL:admin@example.com}
+	# La API de administración de Caddy escucha solo dentro del contenedor.
+	admin 127.0.0.1:2019
+}
+
+(seguridad) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
+
+{$LISTMONK_DOMAIN:news.example.com} {
+	import seguridad
+
+	# Listmonk protege /admin con su propio usuario. Las rutas públicas
+	# tienen que seguir abiertas: alta, baja, enlaces, pixel, archivos,
+	# /api/public y los rebotes del proveedor en /webhooks/service.
+	#
+	# Opcional: cierra el panel y la API de administración a una IP.
+	# 203.0.113.10 es una dirección de documentación. Cámbiala por la tuya,
+	# borra el reverse_proxy de abajo y quita las almohadillas de este bloque.
+	#
+	# @panel {
+	#	path /admin /admin/* /api /api/*
+	#	not path /api/public/*
+	# }
+	# handle @panel {
+	#	@casa client_ip 203.0.113.10
+	#	handle @casa {
+	#		reverse_proxy listmonk:9000
+	#	}
+	#	handle {
+	#		respond "Acceso denegado" 403
+	#	}
+	# }
+	# handle {
+	#	reverse_proxy listmonk:9000
+	# }
+	#
+	# n8n llama a Listmonk por la red interna (http://listmonk:9000),
+	# así que este cierre no corta los flujos de ejemplo.
+
+	reverse_proxy listmonk:9000
+}
+
+{$N8N_DOMAIN:n8n.example.com} {
+	import seguridad
+
+	# Formularios, webhooks y la prueba de salud quedan fuera de la
+	# protección opcional. Si proteges todo el sitio, las altas públicas
+	# dejan de entrar.
+	@publico path /webhook/* /webhook-test/* /webhook-waiting/* /form/* /form-test/* /form-waiting/* /healthz /healthz/*
+
+	handle @publico {
+		reverse_proxy n8n:5678
+	}
+
+	# Editor y API. n8n pide crear su usuario la primera vez que entras.
+	# Opcional, elige una sola puerta extra y sustituye el handle abierto
+	# de más abajo. No tapes /webhook ni /form: están en el handle de arriba.
+	#
+	# Contraseña. El hash no es la clave en claro. Genéralo con:
+	#   docker compose exec caddy caddy hash-password --plaintext 'tu-clave'
+	# Pégalo en N8N_BASIC_AUTH_HASH y, al descomentar, escribe la línea
+	# de usuario así (las llaves leen las variables del contenedor):
+	#   basic_auth {
+	#     {$N8N_BASIC_AUTH_USER} {$N8N_BASIC_AUTH_HASH}
+	#   }
+	# Un hash bcrypt lleva signos de dólar. Mejor leerlo de la variable
+	# que pegarlo a mano en este archivo.
+	#
+	# IP. 203.0.113.10 es de documentación. Cámbiala, o usa la variable:
+	#   @casa client_ip {$N8N_ALLOW_CIDR}
+	#
+	# handle {
+	#	@casa client_ip 203.0.113.10
+	#	handle @casa {
+	#		reverse_proxy n8n:5678
+	#	}
+	#	handle {
+	#		respond "Acceso denegado" 403
+	#	}
+	# }
+
+	handle {
+		reverse_proxy n8n:5678
+	}
+}

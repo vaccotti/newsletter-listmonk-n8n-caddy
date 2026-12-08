@@ -1,0 +1,114 @@
+{
+  "name": "Borrador desde RSS",
+  "nodes": [
+    {
+      "id": "00000000-0000-4000-8000-000000000011",
+      "name": "Nota",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -280
+      ],
+      "parameters": {
+        "content": "## Borrador, no envío\n\nCambia la URL del feed. `https://example.com/feed.xml` es un ejemplo.\n\nEl nodo de Listmonk se ejecuta una sola vez, con la primera entrada del feed.\n\nCambia `lists: [1]` por tu lista. La campaña queda en borrador: este flujo no llama a la ruta de estado.",
+        "width": 480,
+        "height": 240
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000012",
+      "name": "Cada día",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 8,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000013",
+      "name": "Leer feed",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "url": "https://example.com/feed.xml",
+        "options": {}
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000014",
+      "name": "Crear borrador",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        740,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://listmonk:9000/api/campaigns",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: 'Borrador RSS: ' + ($json.title || 'sin título'), subject: $json.title || 'Nuevo artículo', lists: [1], type: 'regular', content_type: 'html', tags: ['borrador-automatico'], body: '<p>Borrador automático. No se envía solo.</p><p><a href=\"' + ($json.link || 'https://example.com/articulo') + '\">' + ($json.title || 'Artículo') + '</a></p>' }) }}"
+      },
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "placeholder-listmonk-api",
+          "name": "Listmonk API"
+        }
+      },
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Cada día": {
+      "main": [
+        [
+          {
+            "node": "Leer feed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer feed": {
+      "main": [
+        [
+          {
+            "node": "Crear borrador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

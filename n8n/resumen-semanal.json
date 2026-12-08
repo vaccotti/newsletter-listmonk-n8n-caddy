@@ -1,0 +1,125 @@
+{
+  "name": "Resumen semanal",
+  "nodes": [
+    {
+      "id": "00000000-0000-4000-8000-000000000021",
+      "name": "Nota",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -280
+      ],
+      "parameters": {
+        "content": "## Resumen en borrador\n\nLee los contadores del panel de Listmonk y crea una campana en borrador.\n\nCambia `lists: [1]` por la lista donde quieres revisar ese resumen.\n\nNo se envia solo. El horario es el lunes a las 09:00 de la zona TZ.",
+        "width": 460,
+        "height": 240
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000022",
+      "name": "Lunes a las 9",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000023",
+      "name": "Contadores",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://listmonk:9000/api/dashboard/counts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "placeholder-listmonk-api",
+          "name": "Listmonk API"
+        }
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000024",
+      "name": "Crear borrador",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://listmonk:9000/api/campaigns",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: 'Resumen semanal (borrador)', subject: 'Resumen semanal', lists: [1], type: 'regular', content_type: 'html', tags: ['borrador-automatico', 'resumen'], body: '<p>Borrador automático. No se envía solo.</p><ul><li>Suscriptores: ' + ((($('Contadores').item.json.data || {}).subscribers || {}).total || 0) + '</li><li>Listas: ' + ((($('Contadores').item.json.data || {}).lists || {}).total || 0) + '</li><li>Campañas: ' + ((($('Contadores').item.json.data || {}).campaigns || {}).total || 0) + '</li><li>Mensajes enviados: ' + ((($('Contadores').item.json.data || {}).messages) || 0) + '</li></ul>' }) }}"
+      },
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "placeholder-listmonk-api",
+          "name": "Listmonk API"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Lunes a las 9": {
+      "main": [
+        [
+          {
+            "node": "Contadores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contadores": {
+      "main": [
+        [
+          {
+            "node": "Crear borrador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
