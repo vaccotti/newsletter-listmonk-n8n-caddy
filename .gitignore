@@ -1,0 +1,14 @@
+# Claves y ajustes reales. La plantilla versiona solo .env.example.
+.env
+.env.*
+!.env.example
+
+# Copias locales. Contienen la base y, si existe, una copia de .env.
+backups/
+
+# Volcados sueltos que alguien deje junto al repositorio.
+*.dump
+*.tar.gz
+*.log
+
+.DS_Store

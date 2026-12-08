@@ -1,0 +1,44 @@
+name: Comprobaciones
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Variables de ejemplo
+        run: cp .env.example .env
+
+      - name: Validar Compose
+        run: docker compose config --quiet
+
+      - name: ShellCheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+          shellcheck scripts/backup.sh scripts/restore.sh postgres/init-n8n-db.sh
+
+      - name: JSON de los flujos
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          paths = sorted(Path("n8n").glob("*.json"))
+          if len(paths) < 2:
+              raise SystemExit("Faltan flujos de ejemplo")
+          for path in paths:
+              data = json.loads(path.read_text(encoding="utf-8"))
+              if not isinstance(data.get("nodes"), list) or not isinstance(data.get("connections"), dict):
+                  raise SystemExit(f"{path} no tiene el formato de un flujo de n8n")
+              print(f"{path}: {len(data['nodes'])} nodos")
+          PY
+
+      - name: Buscar datos reales
+        run: python3 scripts/check-placeholders.py
